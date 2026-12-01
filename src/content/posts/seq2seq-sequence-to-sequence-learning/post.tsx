@@ -822,6 +822,11 @@ export default function App() {
           실제 논문 모델은 이 4칸 대신 실수 8,000개를 씁니다 (p.5, §3.4). 저자는 이 벡터가 문장의 뜻을 담도록 학습된다고 봅니다. 비슷한
           뜻의 문장은 가깝고, 다른 뜻의 문장은 멀리 놓인다는 것입니다 (p.2~3, §1).
         </Text>
+        <Text>
+          그림 2는 이 생각을 보이는 그림입니다. 저자들은 구절을 읽은 뒤의 LSTM 은닉 상태를 PCA(여러 숫자를 2차원 평면의 점으로 줄여 그리는
+          방법)로 투영했습니다. 그림 설명은 구절이 의미별로 무리를 이루고, 그 의미가 주로 단어 순서에 좌우된다고 씁니다. 본문은 이 표현이
+          단어 순서에는 민감하고, 능동태를 수동태로 바꾸는 데에는 꽤 둔감하다고 설명합니다 (p.6~7, §3.8, 그림 2).
+        </Text>
       </Section>
 
       <Section heading="실험 2: 입력 뒤집기" id="reverse" caption="거리는 예시 계산입니다">
@@ -923,6 +928,7 @@ export default function App() {
             ["대소문자 구분 BLEU, 최고 WMT'14 결과 37.0", "p.5, §3.6"],
             ["직접 번역 결과 (34.81 등)", "p.6, 표 1"],
             ["재순위 결과 (36.5 등)", "p.6, 표 2"],
+            ["학습된 문장 표현의 PCA 투영 (단어 순서에 민감, 능동·수동태 바꿈에는 비교적 둔감)", "p.6~7, §3.8, 그림 2"],
             ["긴 문장에서의 성능 (35단어 미만은 하락 없음)", "p.6, §3.7 · p.7, 그림 3"],
           ]}
         />
@@ -957,7 +963,7 @@ export default function App() {
       <Section heading="출처" id="source">
         <Text>
           Ilya Sutskever, Oriol Vinyals, Quoc V. Le. "Sequence to Sequence Learning with Neural Networks". 2014 (NIPS 2014).{" "}
-          <a href="https://arxiv.org/abs/1409.3215">arxiv.org/abs/1409.3215</a> (arXiv v3, 2014-12-14). 쪽수는 이 PDF 기준입니다.
+          <a href="https://arxiv.org/abs/1409.3215v3">arxiv.org/abs/1409.3215v3</a> (arXiv v3, 2014-12-14, <a href="https://arxiv.org/pdf/1409.3215v3">PDF</a>). 쪽수는 이 PDF 기준입니다.
         </Text>
         <Text>
           이어 읽기: <a href={NEXT_POST}>Bahdanau 어텐션 쉽게 보기 (Bahdanau·Cho·Bengio, 2014)</a>
