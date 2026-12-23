@@ -6,7 +6,7 @@ const base = import.meta.env.BASE_URL;
 const posts = await getCollection("posts", ({ data }) => !data.draft);
 const ym = new Intl.DateTimeFormat("ko-KR", { year: "numeric", month: "long", timeZone: "UTC" });
 
-// 홈: 머리 문구 → 최근 글 4편 → 주제 묶음. 묶음 안은 논문 연도 → order → 작성일 순서다.
+// 홈: 소개 문구와 어텐션 그림 → 최근 글 4편 → 주제 묶음. 묶음 안은 논문 연도 → order → 작성일 순서다.
 // 참고: deepmind.google/research (큰 두 톤 제목, 두 칸 목록, 가는 구분선)
 const groups = [
   { key: "basics", label: "학습의 기초", sub: "역전파에서 정규화까지, 신경망이 배우는 방법" },
@@ -20,6 +20,16 @@ const groupLabel = Object.fromEntries(groups.map((g) => [g.key ?? "etc", g.label
 const kindLabel = { lab: "실습", qa: "논문 Q&A", concept: "개념", research: "연구 소개" } as const;
 const titleOf = (p: (typeof posts)[number]) =>
   p.data.shortTitle ? (p.data.tagline ? `${p.data.shortTitle}: ${p.data.tagline}` : p.data.shortTitle) : p.data.title;
+
+// 소개 옆 그림: "읽었다"가 문장의 각 단어를 보는 정도를 선 굵기로 나타낸 예시(실제 모델 값이 아니다).
+// x는 528칸 기준 칸 가운데 좌표다. 칸 사이 간격도 같은 비율(12/528)이라 폭이 줄어도 선 끝이 맞는다.
+const attention = [
+  { word: "나는", x: 48, w: 3 },
+  { word: "어제", x: 156, w: 1.5 },
+  { word: "산", x: 264, w: 1 },
+  { word: "책을", x: 372, w: 7 },
+  { word: "읽었다", x: 480, w: 1 },
+];
 
 const latest = [...posts].sort((a, b) => b.data.date.valueOf() - a.data.date.valueOf()).slice(0, 4);
 const sections = groups
@@ -40,7 +50,17 @@ const sections = groups
 <BaseLayout title="explainers" description="공부하며 질문한 내용을 그림과 예시로 풀어 쓴 설명글 모음">
   <main>
     <section class="hero">
-      <h1>explainers</h1>
+      <div class="hero-text">
+        <h1>공부하며 질문한 내용을<br />그림과 예시로 풀어 씁니다</h1>
+        <p>역전파부터 InstructGPT까지, 논문을 쉽게 풀어 쓴 글 모음</p>
+      </div>
+      <div class="attn" role="img" aria-label="'나는 어제 산 책을 읽었다'에서 '읽었다'가 각 단어와 이어진 그림. '책을'과 이어진 선이 가장 굵다.">
+        <div class="attn-row">{attention.map((a) => <span>{a.word}</span>)}</div>
+        <svg viewBox="0 0 528 168" preserveAspectRatio="none" aria-hidden="true">
+          {attention.map((a) => <path d={`M264 168 C264 84 ${a.x} 84 ${a.x} 0`} stroke-width={a.w} />)}
+        </svg>
+        <span class="attn-query">읽었다</span>
+      </div>
     </section>
 
     <section class="block" id="latest">
@@ -56,7 +76,6 @@ const sections = groups
               <span class="item-meta">
                 <span>{ym.format(p.data.date)}</span>
                 <span>{groupLabel[p.data.category ?? "etc"]}</span>
-                <span class="more">읽기<svg viewBox="0 0 16 16" aria-hidden="true"><path d="M6 3.5 10.5 8 6 12.5" /></svg></span>
               </span>
             </a>
           </li>
@@ -83,7 +102,6 @@ const sections = groups
                     {d.paperYear && <span>{d.paperYear}</span>}
                     {d.authors && <span>{d.authors}</span>}
                     {d.kind !== "lab" && <span>{kindLabel[d.kind]}</span>}
-                    <span class="more">읽기<svg viewBox="0 0 16 16" aria-hidden="true"><path d="M6 3.5 10.5 8 6 12.5" /></svg></span>
                   </span>
                 </a>
               </li>
@@ -94,7 +112,7 @@ const sections = groups
     ))}
 
     <footer class="foot">
-      <p class="foot-line">공부하며 질문한 내용을<br />그림과 예시로 풀어 씁니다</p>
+      <p class="foot-line">explainers</p>
       <div class="foot-col">
         <p class="foot-head">주제</p>
         {sections.map((s) => <a href={`#${s.key ?? "etc"}`}>{s.label}</a>)}
@@ -117,16 +135,33 @@ const sections = groups
     word-break: keep-all;
   }
 
-  .hero { padding: 88px 0 120px; text-align: center; }
-  .eyebrow { margin: 0 0 20px; font-size: 17px; line-height: 24px; color: var(--text-secondary); }
+  .hero { display: flex; justify-content: space-between; align-items: center; gap: 48px; padding: 96px 0 120px; }
+  .hero-text { flex: none; }
   .hero h1 {
-    margin: 0 auto;
-    max-width: 900px;
+    margin: 0;
     font-size: 54px;
-    line-height: 1.12;
+    line-height: 68px;
     font-weight: 600;
     letter-spacing: -0.035em;
   }
+  .hero p { margin: 24px 0 0; font-size: 20px; line-height: 32px; letter-spacing: -0.01em; color: var(--text-secondary); text-wrap: balance; }
+
+  .attn { flex: 0 1 528px; min-width: 0; display: flex; flex-direction: column; align-items: center; }
+  .attn-row { display: flex; width: 100%; column-gap: 2.2727%; }
+  .attn span {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    height: 52px;
+    font-size: 18px;
+    line-height: 26px;
+    font-weight: 500;
+    white-space: nowrap;
+  }
+  .attn-row span { flex: 1 1 0; background: var(--bg-subtle); }
+  .attn .attn-query { width: 18.1818%; background: var(--fill-primary); color: var(--text-on-primary); }
+  .attn svg { display: block; width: 100%; height: 168px; }
+  .attn path { fill: none; stroke: var(--text-accent); vector-effect: non-scaling-stroke; }
 
   .block {
     margin: 0 -72px;
@@ -135,6 +170,7 @@ const sections = groups
     scroll-margin-top: 8px;
   }
   .block-head { display: flex; justify-content: space-between; align-items: flex-start; gap: 24px; margin-bottom: 32px; }
+  #latest .block-head { margin-bottom: 4px; }
   .block-head h2 {
     margin: 0;
     font-size: 32px;
@@ -143,7 +179,9 @@ const sections = groups
     letter-spacing: -0.03em;
   }
   .block-head .sub { display: block; margin-top: 8px; font-size: 20px; line-height: 1.4; letter-spacing: -0.01em; color: var(--text-tertiary); font-weight: 500; }
+  /* 넓은 화면은 머리말 메뉴로 주제에 간다. 메뉴가 숨는 좁은 화면에서만 보인다 */
   .pill {
+    display: none;
     flex: none;
     padding: 6px 16px;
     border: 1px solid var(--border-default);
@@ -197,9 +235,6 @@ const sections = groups
     line-height: 22px;
     color: var(--text-secondary);
   }
-  .more { display: inline-flex; align-items: center; gap: 6px; font-size: 15px; color: var(--text-primary); font-weight: 500; }
-  .more svg { width: 16px; height: 16px; fill: none; stroke: currentColor; stroke-width: 1.5; transition: transform 120ms; }
-  .item:hover .more svg { transform: translateX(3px); }
 
   .foot {
     margin: 0 -72px;
@@ -215,10 +250,18 @@ const sections = groups
   .foot-col a { color: var(--text-primary); text-decoration: none; }
   .foot-col a:hover { color: var(--text-secondary); }
 
+  @media (max-width: 1100px) {
+    .hero { flex-direction: column; align-items: flex-start; gap: 64px; }
+    .attn { flex: none; width: 100%; max-width: 528px; }
+  }
   @media (max-width: 900px) {
     main { padding: 0 20px; }
-    .hero { padding: 56px 0 72px; }
-    .hero h1 { font-size: 36px; }
+    .hero { gap: 48px; padding: 48px 0 72px; }
+    .hero h1 { font-size: min(32px, 8.4vw); line-height: 1.32; }
+    .hero p { margin-top: 16px; font-size: 17px; line-height: 28px; }
+    .attn span { height: 44px; font-size: 16px; }
+    .attn svg { height: 120px; }
+    .pill { display: block; }
     .block { margin: 0 -20px; padding: 48px 20px 64px; }
     .block-head h2 { font-size: 26px; }
     .block-head .sub { font-size: 17px; }
