@@ -14,10 +14,11 @@ const groups = [
   { key: "language", label: "언어와 시퀀스", sub: "단어 벡터에서 번역, 어텐션까지" },
   { key: "generative", label: "생성 모델", sub: "데이터를 새로 만들어 내는 두 가지 방법" },
   { key: "context", label: "큰 그림과 최신 연구", sub: "튜링의 질문에서 오늘의 LLM까지" },
+  { key: "built", label: "만들어 본 것", sub: "직접 만들고 써 본 기록" },
   { key: undefined, label: "그 밖의 글", sub: "" },
 ];
 const groupLabel = Object.fromEntries(groups.map((g) => [g.key ?? "etc", g.label]));
-const kindLabel = { lab: "실습", qa: "논문 Q&A", concept: "개념", research: "연구 소개" } as const;
+const kindLabel = { lab: "실습", qa: "논문 Q&A", concept: "개념", research: "연구 소개", build: "제작기" } as const;
 const titleOf = (p: (typeof posts)[number]) =>
   p.data.shortTitle ? (p.data.tagline ? `${p.data.shortTitle}: ${p.data.tagline}` : p.data.shortTitle) : p.data.title;
 

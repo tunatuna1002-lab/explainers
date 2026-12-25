@@ -35,12 +35,12 @@ Grok Page 원본 코드(`export default function App()` 하나짜리 TSX)를 받
    title: "…"      # Page title과 같게
    summary: "…"    # 한두 문장. 검색·미리보기 설명(meta description)에 쓰인다
    date: 2026-11-02
-   category: basics # 홈 묶음: basics | vision | language | generative | context (없으면 "그 밖의 글")
+   category: basics # 홈 묶음: basics | vision | language | generative | context | built(만들어 본 것) (없으면 "그 밖의 글")
    shortTitle: "Adam"        # 홈 목차에 보일 짧은 제목 (없으면 title)
    tagline: "파라미터마다 걸음 크기"  # 홈에서 "짧은 제목: 한마디"로 붙는다. 2~4단어로 짧게
    authors: "Kingma·Ba"      # 선택
    paperYear: 2014           # 선택. 홈 왼쪽 연도 칸, 묶음 안 정렬 기준
-   kind: lab       # lab(실습) | qa(논문 Q&A) | concept(개념) | research(연구 소개)
+   kind: lab       # lab(실습) | qa(논문 Q&A) | concept(개념) | research(연구 소개) | build(제작기)
    # order: 1      # 같은 연도끼리 순서 (작을수록 위)
    # draft: true   # 홈과 빌드에서 뺀다
    ---

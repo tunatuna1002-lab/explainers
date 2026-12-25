@@ -1,0 +1,298 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="robots" content="noindex">
+<title>버스·지하철 도착 화면 데모 (가짜 데이터)</title>
+<style>
+html,body{margin:0;padding:0;width:100%;height:100%;overflow:hidden;background:#e3e5e9;font-family:"Pretendard","Apple SD Gothic Neo","Noto Sans KR",sans-serif;color:#222}
+#cv{position:absolute;left:0;top:0}
+.a{position:absolute;white-space:nowrap}
+.card{position:absolute;background:rgba(255,255,255,0.82)}
+</style>
+</head>
+<body>
+<!-- 벽걸이 화면의 그림과 규칙을 옮긴 데모. 네트워크를 쓰지 않는다. 정류장, 노선, 시간은 모두 가짜다. -->
+<canvas id="cv" role="img" aria-label="다가오는 버스를 도로 위에 그리고, 왼쪽 위에 남은 시간과 상태 문장을 보여 주는 화면"></canvas>
+<div id="tl" class="a"><span id="rb"></span><span id="cdw"><span id="cdn">--:--</span><span id="cdl"> 후 도착</span></span><div id="sub"></div><div id="nxt"></div><div id="pillw"><span id="pill"></span></div></div>
+<div id="tr" class="a"><div id="clk">--:--</div><div id="stn"></div></div>
+<div id="bl" class="card"><div id="lnc" class="a"></div><div id="lt" class="a"></div><div id="lm" class="a"></div><div id="ln2" class="a"></div></div>
+<div id="br" class="card"><div id="hh" class="a"></div><div id="hb" class="a"></div><div id="hs" class="a"></div><div id="hm" class="a"></div><div id="hsub" class="a"></div><div id="sep" class="a"></div><div id="obh" class="a"></div><div id="ob" class="a"></div><div id="oss" class="a"></div><div id="om" class="a"></div><div id="os" class="a"></div></div>
+<div id="demo" class="a">데모 · 가짜 데이터 · 10배 빠르게</div>
+<script>
+(function () {
+  /* 모두 예시 값이다 */
+  var CONFIG = {
+    STOP_NAME: "우리 동네 정류장",
+    DIRECTION: "시내 방향",
+    SUBWAY_LABEL: "우리 동네역 → 시내 방면",
+    SUBWAY_LINE: "A",
+    HOME_ROUTE: "C3", HOME_LABEL: "시내 방향 (집 앞)",
+    SECOND_ROUTE: "C3", SECOND_LABEL: "외곽 방향 (길 건너)",
+    WALK_SEC: 300,   /* 걷는 시간 */
+    BUFFER_SEC: 60   /* 여유 */
+  };
+  var SPEED = 10;                                     /* 데모 시간은 10배로 흐른다 */
+  var still = window.matchMedia && window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+  var W = 0, H = 0, S = 1, F = 1;
+  var cv = document.getElementById("cv"), ctx = cv.getContext("2d");
+  function $(i) { return document.getElementById(i); }
+  function css(e, s) { e.style.cssText = s; }
+  function pad(n) { return n < 10 ? "0" + n : "" + n; }
+  function setText(id, t) { var e = $(id); if (e.textContent !== t) { e.textContent = t; } }
+
+  /* 데모 시계: 화면이 보일 때만 흐른다. 08:00에서 시작한다 */
+  var demoNow = 0, lastReal = null, visible = true;
+  function advance() {
+    var r = Date.now();
+    if (lastReal !== null && visible) { demoNow += Math.min(1000, r - lastReal) * SPEED; }
+    lastReal = r;
+  }
+
+  /* 가짜 배차: 첫 도착과 간격(초) */
+  var MAIN = [{ route: "A1", first: 560, gap: 780 }, { route: "B2", first: 860, gap: 900 }];
+  var HOME = [{ route: CONFIG.HOME_ROUTE, first: 660, gap: 840 }];
+  var SECOND = [{ route: CONFIG.SECOND_ROUTE, first: 500, gap: 960 }];
+  var SUBWAY = { first: 200, gap: 330 };
+  function upcoming(lines, now) {
+    var out = [], i, k, n;
+    for (i = 0; i < lines.length; i++) {
+      n = Math.max(0, Math.ceil((now / 1000 - lines[i].first) / lines[i].gap));
+      for (k = n; k < n + 2; k++) {
+        var abs = (lines[i].first + k * lines[i].gap) * 1000;
+        out.push({ route: lines[i].route, abs: abs, stops: Math.max(1, Math.ceil((abs - now) / 1000 / 90)) });
+      }
+    }
+    return out;
+  }
+
+  function layout() {
+    W = window.innerWidth; H = window.innerHeight;
+    S = Math.min(H / 1200, W / 1900); F = W * 0.80;
+    var dpr = Math.min(2, window.devicePixelRatio || 1);
+    cv.width = Math.round(W * dpr); cv.height = Math.round(H * dpr);
+    css(cv, "position:absolute;left:0;top:0;width:" + W + "px;height:" + H + "px");
+    ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+    var s = S;
+    css($("tl"), "left:" + (50 * s) + "px;top:" + (36 * s) + "px");
+    css($("rb"), "display:inline-block;background:#2f6fe4;color:#fff;font-weight:bold;font-size:" + (72 * s) + "px;padding:" + (6 * s) + "px " + (30 * s) + "px;border-radius:" + (18 * s) + "px;vertical-align:middle");
+    css($("cdw"), "display:block;margin-top:" + (8 * s) + "px;color:#1b1f27");
+    css($("cdn"), "font-weight:bold;font-variant-numeric:tabular-nums;font-size:" + (230 * s) + "px;line-height:" + (240 * s) + "px");
+    css($("cdl"), "font-size:" + (50 * s) + "px;color:#444");
+    css($("sub"), "font-size:" + (42 * s) + "px;color:#333;margin-top:" + (4 * s) + "px");
+    css($("nxt"), "font-size:" + (36 * s) + "px;color:#444;margin-top:" + (6 * s) + "px");
+    css($("pillw"), "margin-top:" + (18 * s) + "px");
+    css($("tr"), "right:" + (50 * s) + "px;top:" + (30 * s) + "px;text-align:right");
+    css($("clk"), "font-weight:bold;font-variant-numeric:tabular-nums;font-size:" + (100 * s) + "px;color:#1b1f27");
+    css($("stn"), "font-size:" + (38 * s) + "px;color:#555");
+    css($("demo"), "left:50%;top:" + (14 * s) + "px;transform:translateX(-50%);background:rgba(255,255,255,0.85);border-radius:" + (10 * s) + "px;padding:" + (4 * s) + "px " + (14 * s) + "px;font-size:" + Math.max(9, 24 * s) + "px;color:#444");
+    var R = "border-radius:" + (24 * s) + "px;";
+    css($("bl"), R + "left:" + (40 * s) + "px;bottom:" + (44 * s) + "px;width:" + (840 * s) + "px;height:" + (290 * s) + "px");
+    css($("lnc"), "left:" + (30 * s) + "px;top:" + (26 * s) + "px;width:" + (76 * s) + "px;height:" + (76 * s) + "px;line-height:" + (76 * s) + "px;text-align:center;border-radius:50%;background:#5b6472;color:#fff;font-weight:bold;font-size:" + (48 * s) + "px");
+    css($("lt"), "left:" + (124 * s) + "px;top:" + (40 * s) + "px;font-size:" + (40 * s) + "px;color:#333");
+    css($("lm"), "left:" + (40 * s) + "px;top:" + (104 * s) + "px;font-weight:bold;font-variant-numeric:tabular-nums;font-size:" + (110 * s) + "px;color:#1b1f27");
+    css($("ln2"), "left:" + (44 * s) + "px;top:" + (232 * s) + "px;font-size:" + (36 * s) + "px;color:#555");
+    var RH = 205;
+    css($("br"), R + "background:rgba(255,255,255,0.95);right:" + (40 * s) + "px;bottom:" + (44 * s) + "px;width:" + (600 * s) + "px;height:" + ((2 * RH + 20) * s) + "px");
+    function rowCss(ids, T) {
+      css($(ids[0]), "left:" + (32 * s) + "px;top:" + ((T + 20) * s) + "px;font-size:" + (32 * s) + "px;color:#444");
+      css($(ids[1]), "left:" + (32 * s) + "px;top:" + ((T + 68) * s) + "px;background:#6f7782;color:#fff;font-weight:bold;font-size:" + (46 * s) + "px;padding:" + (2 * s) + "px " + (18 * s) + "px;border-radius:" + (12 * s) + "px");
+      css($(ids[2]), "right:" + (28 * s) + "px;top:" + ((T + 148) * s) + "px;font-weight:bold;font-size:" + (36 * s) + "px;color:#222");
+      css($(ids[3]), "left:" + (170 * s) + "px;top:" + ((T + 56) * s) + "px;font-weight:bold;font-variant-numeric:tabular-nums;font-size:" + (76 * s) + "px;color:#1b1f27");
+      css($(ids[4]), "left:" + (34 * s) + "px;top:" + ((T + 156) * s) + "px;font-size:" + (26 * s) + "px;color:#555");
+    }
+    rowCss(["hh", "hb", "hs", "hm", "hsub"], 0);
+    rowCss(["obh", "ob", "oss", "om", "os"], RH);
+    css($("sep"), "left:" + (28 * s) + "px;right:" + (28 * s) + "px;top:" + ((RH + 6) * s) + "px;height:" + Math.max(1, 2 * s) + "px;background:#d0d4da");
+  }
+
+  /* ---------- 상태 규칙 ---------- */
+  var arr = [], bHome = null, bSecond = null, lock = null, missedUntil = 0, tgt = null, other = null, missed = false, curZ = 60, tgtZ = 60;
+  function cur(a, now) { return (a.abs - now) / 1000; }
+  function best(list, now) {
+    var b = null, i;
+    for (i = 0; i < list.length; i++) {
+      if (cur(list[i], now) >= CONFIG.WALK_SEC * 0.8 && (!b || list[i].abs < b.abs)) { b = list[i]; }
+    }
+    return b;
+  }
+  function pickTarget(now) {
+    var b = best(arr, now), i, m = null;
+    missed = false;
+    if (lock) {
+      for (i = 0; i < arr.length; i++) { if (arr[i].route === lock.route && arr[i].abs === lock.abs) { m = arr[i]; break; } }
+      if (m) {
+        lock = m;
+        if (cur(m, now) < CONFIG.WALK_SEC * 0.8) {
+          if (!missedUntil) { missedUntil = now + 5000 * SPEED; }
+          if (now < missedUntil) { missed = true; } else { lock = b; missedUntil = 0; }
+        }
+      } else { lock = b; missedUntil = 0; }
+    }
+    if (!lock) { lock = b; }
+    tgt = lock;
+    other = null;
+    for (i = 0; i < arr.length; i++) {
+      var a = arr[i];
+      if (tgt && a.route === tgt.route && a.abs === tgt.abs) { continue; }
+      if (cur(a, now) >= 0 && (!other || a.abs < other.abs)) { other = a; }
+    }
+  }
+  function zFor(a, now) {
+    if (!a) { return 80; }
+    var c = cur(a, now);
+    if (c < 60) { return 8 + 6 * Math.max(0, c) / 60; }
+    return Math.max(8, Math.min(80, 8 + 18 * (c / 90)));
+  }
+  function mmss(sec) { sec = Math.max(0, Math.floor(sec)); return Math.floor(sec / 60) + ":" + pad(sec % 60); }
+  function minSec(sec) { sec = Math.max(0, Math.floor(sec)); return Math.floor(sec / 60) + "분 " + pad(sec % 60) + "초"; }
+  function status(a) {
+    var lv = a - (CONFIG.WALK_SEC + CONFIG.BUFFER_SEC);
+    if (lv > 180) { return ["아직 여유 있어요", "여유", "#222"]; }
+    if (lv > 60) { return ["슬슬 짐 싸요", "짐 싸요", "#94650a"]; }
+    if (a >= CONFIG.WALK_SEC) { return ["지금 출발!", "지금 출발!", "#2f6fe4"]; }
+    return ["뛰면 가능해요!", "뛰면 가능", "#c23434"];
+  }
+  function renderRow(list, ids, label, route, now) {
+    var b = best(list, now), a, st;
+    setText(ids[0], label); setText(ids[1], route);
+    if (!b) { setText(ids[3], "도착 정보 없음"); setText(ids[4], ""); setText(ids[2], ""); return null; }
+    a = cur(b, now); st = status(a);
+    setText(ids[3], minSec(a)); setText(ids[4], b.stops + "정거장 전");
+    setText(ids[2], st[1]); $(ids[2]).style.color = st[2];
+    return b;
+  }
+  function tick() {
+    advance();
+    var now = demoNow, d = 8 * 3600 + Math.floor(now / 1000);
+    arr = upcoming(MAIN, now);
+    /* 방금 놓친 버스도 잠깐 화면에 남긴다 */
+    if (lock && cur(lock, now) >= 0) {
+      var has = false, i;
+      for (i = 0; i < arr.length; i++) { if (arr[i].route === lock.route && arr[i].abs === lock.abs) { has = true; } }
+      if (!has) { arr.push(lock); }
+    }
+    pickTarget(now);
+    setText("clk", pad(Math.floor(d / 3600) % 24) + ":" + pad(Math.floor(d / 60) % 60));
+    setText("stn", CONFIG.STOP_NAME);
+    var pill = $("pill"), txt = "다음 버스 기다리는 중", col = "#555";
+    if (tgt) {
+      var a = cur(tgt, now), st = status(a);
+      txt = missed ? "놓쳤어요… 다음 거!" : st[0]; col = missed ? "#c23434" : st[2];
+      setText("rb", tgt.route); setText("cdn", mmss(a)); $("cdn").style.color = missed ? "#c23434" : "#1b1f27";
+      setText("sub", (a >= 60 ? Math.max(1, Math.ceil(a / 90)) + "정거장 전" : "곧 도착") + " · " + CONFIG.DIRECTION);
+    }
+    setText("pill", txt);
+    css(pill, "display:inline-block;background:rgba(255,255,255,0.85);color:" + col + ";border:" + Math.max(1, 4 * S) + "px solid " + col + ";font-weight:bold;font-size:" + (48 * S) + "px;padding:" + (6 * S) + "px " + (28 * S) + "px;border-radius:" + (40 * S) + "px");
+    setText("nxt", other ? "다음 버스 " + other.route + " · " + Math.round(cur(other, now) / 60) + "분" : "");
+    bHome = renderRow(upcoming(HOME, now), ["hh", "hb", "hs", "hm", "hsub"], CONFIG.HOME_LABEL, CONFIG.HOME_ROUTE, now);
+    bSecond = renderRow(upcoming(SECOND, now), ["obh", "ob", "oss", "om", "os"], CONFIG.SECOND_LABEL, CONFIG.SECOND_ROUTE, now);
+    setText("lnc", CONFIG.SUBWAY_LINE); setText("lt", CONFIG.SUBWAY_LABEL);
+    var k = Math.max(0, Math.ceil((now / 1000 - SUBWAY.first) / SUBWAY.gap)), s0 = SUBWAY.first + k * SUBWAY.gap - now / 1000;
+    setText("lm", s0 < 1 ? "곧 도착" : minSec(s0)); setText("ln2", "다음 열차 " + Math.round((s0 + SUBWAY.gap) / 60) + "분");
+    tgtZ = zFor(tgt, now);
+    if (still) { curZ = tgtZ; frame(); }
+  }
+
+  /* ---------- 그림 ---------- */
+  function P(x, y, z) { var d = z + 5; return [W * 0.46 + x * F / d, H * 0.30 + (6.5 - y) * F / d]; }
+  function poly(p, fill, stroke, lw) {
+    ctx.beginPath(); ctx.moveTo(p[0][0], p[0][1]);
+    for (var i = 1; i < p.length; i++) { ctx.lineTo(p[i][0], p[i][1]); }
+    ctx.closePath();
+    if (fill) { ctx.fillStyle = fill; ctx.fill(); }
+    if (stroke) { ctx.strokeStyle = stroke; ctx.lineWidth = lw; ctx.lineJoin = "round"; ctx.stroke(); }
+  }
+  function gq(x1, x2, z1, z2, y, fill) { poly([P(x1, y, z1), P(x2, y, z1), P(x2, y, z2), P(x1, y, z2)], fill); }
+  function label(text, x, y, z, hi, size) {
+    var p = P(x, y, z), d = z + 5, fs = Math.min(40 * S, Math.max(16 * S, size * F / d));
+    ctx.font = "bold " + fs + "px 'Apple SD Gothic Neo','Noto Sans KR',sans-serif";
+    var tw = ctx.measureText(text).width, pw = tw + fs * 0.7, ph = fs * 1.3;
+    poly([[p[0] - pw / 2, p[1] - ph], [p[0] + pw / 2, p[1] - ph], [p[0] + pw / 2, p[1]], [p[0] - pw / 2, p[1]]], hi ? "#2f6fe4" : "rgba(255,255,255,0.9)", hi ? null : "#9aa0a8", 2 * S);
+    ctx.fillStyle = hi ? "#fff" : "#555"; ctx.textAlign = "center"; ctx.textBaseline = "middle";
+    ctx.fillText(text, p[0], p[1] - ph / 2);
+  }
+  function drawBus(cx, zf, hi, text, side) {
+    var x0 = cx - 1.25, x1 = cx + 1.25, h = 3.1, zr = zf + 11;
+    var cs = hi ? "#cfe0fb" : "#c5c9cf", cr = hi ? "#e8f0fe" : "#e1e3e7", cf = hi ? "#dbe7fc" : "#d2d5da", ce = hi ? "#2f6fe4" : "#9aa0a8", cw = hi ? "#a9c7f7" : "#b4b9c0";
+    var lw = hi ? 3.5 * S : 2 * S;
+    poly([P(x0 - 0.4, 0, zf), P(x1 + 0.9, 0, zf), P(x1 + 0.9, 0, zr + 0.5), P(x0 - 0.4, 0, zr + 0.5)], "rgba(0,0,0,0.10)");
+    var sx = side === "R" ? x1 : x0;
+    poly([P(sx, 0, zf), P(sx, 0, zr), P(sx, h, zr), P(sx, h, zf)], cs, ce, lw);
+    poly([P(x0, 0, zf), P(x1, 0, zf), P(x1, h, zf), P(x0, h, zf)], cf, ce, lw);
+    poly([P(x0 + 0.2, 1.0, zf), P(x1 - 0.2, 1.0, zf), P(x1 - 0.2, 2.8, zf), P(x0 + 0.2, 2.8, zf)], cw);
+    poly([P(x0, h, zf), P(x1, h, zf), P(x1, h, zr), P(x0, h, zr)], cr, ce, lw);
+    label(text, cx, h + 0.6, zf + 5.5, hi, 1.5);
+  }
+  function drawStop(z, hi) {
+    var c = hi ? "#2f6fe4" : "#9aa0a8";
+    poly([P(7.45, 0, z), P(7.65, 0, z), P(7.65, 3.6, z), P(7.45, 3.6, z)], c);
+    poly([P(6.6, 2.7, z), P(8.5, 2.7, z), P(8.5, 3.7, z), P(6.6, 3.7, z)], c, hi ? "#1f4fb0" : "#7d838b", 2 * S);
+    if (hi) {
+      var p = P(7.55, 3.2, z);
+      ctx.fillStyle = "#fff"; ctx.font = "bold " + (0.5 * F / (z + 5)) + "px sans-serif"; ctx.textAlign = "center"; ctx.textBaseline = "middle";
+      ctx.fillText("BUS", p[0], p[1]);
+    }
+  }
+  function frame() {
+    if (!W) { return; }
+    var now = demoNow, i;
+    curZ += (tgtZ - curZ) * 0.06;
+    ctx.fillStyle = "#e3e5e9"; ctx.fillRect(0, 0, W, H);
+    var g = ctx.createLinearGradient(0, 0, 0, H * 0.3); g.addColorStop(0, "#eceef1"); g.addColorStop(1, "#e3e5e9");
+    ctx.fillStyle = g; ctx.fillRect(0, 0, W, H * 0.3);
+    var z0 = -4.5, zf = 500;
+    gq(7, 12, z0, zf, 0, "#d6d9de"); gq(-12, -7, z0, zf, 0, "#d6d9de");
+    gq(-7, 7, z0, zf, 0, "#cfd2d7");
+    gq(6.75, 6.95, z0, zf, 0, "#ffffff"); gq(-6.95, -6.75, z0, zf, 0, "#ffffff");
+    gq(-0.09, 0.09, z0, zf, 0, "#c9a227");
+    var off = still ? 0 : ((now / 1000 / SPEED) * 1.5) % 8;
+    for (i = -1; i < 60; i++) {
+      var za = Math.max(z0, i * 8 - off), zb = i * 8 + 4 - off;
+      if (zb < z0) { continue; }
+      gq(3.43, 3.57, za, zb, 0, "#ffffff"); gq(-3.57, -3.43, za, zb, 0, "#ffffff");
+    }
+    if (tgt) { gq(4.3, 6.2, 8, Math.max(9, curZ), 0.01, "rgba(47,111,228,0.28)"); }
+    var items = [{ z: 8, k: "stop", hi: true }];
+    for (i = 1; i <= 4; i++) { items.push({ z: 8 + 18 * i, k: "stop", hi: false }); }
+    if (bSecond) { items.push({ z: zFor(bSecond, now), k: "onc" }); }
+    if (bHome) { var zh = zFor(bHome, now); if (tgt && Math.abs(zh - curZ) < 6) { zh = curZ + 7; } items.push({ z: zh, k: "home" }); }
+    if (other) { var z2 = zFor(other, now); if (tgt && Math.abs(z2 - curZ) < 13) { z2 = curZ + 14; } items.push({ z: z2, k: "oth" }); }
+    if (tgt) { items.push({ z: curZ, k: "tgt" }); }
+    items.sort(function (a, b) { return b.z - a.z; });
+    for (i = 0; i < items.length; i++) {
+      var it = items[i];
+      if (it.k === "stop") { drawStop(it.z, it.hi); }
+      else if (it.k === "home") { drawBus(1.75, it.z, false, CONFIG.HOME_ROUTE, "L"); }
+      else if (it.k === "onc") { drawBus(-5.25, it.z, false, CONFIG.SECOND_ROUTE, "R"); }
+      else if (it.k === "oth") { drawBus(5.25, it.z, false, other.route, "L"); }
+      else { drawBus(5.25, it.z, true, tgt.route, "L"); }
+    }
+    var yp = P(8.8, 0, 5), r = 0.5 * F / 10;
+    ctx.beginPath(); ctx.arc(yp[0], yp[1], r * 1.9, 0, 6.2832, false); ctx.fillStyle = "rgba(47,111,228,0.25)"; ctx.fill();
+    ctx.beginPath(); ctx.arc(yp[0], yp[1], r, 0, 6.2832, false); ctx.fillStyle = "#2f6fe4"; ctx.fill(); ctx.lineWidth = 3 * S; ctx.strokeStyle = "#fff"; ctx.stroke();
+  }
+
+  /* ---------- 시작: 보일 때만 움직인다 ---------- */
+  var raf = 0, timer = 0;
+  function loop() { frame(); raf = requestAnimationFrame(loop); }
+  function run(on) {
+    visible = on;
+    cancelAnimationFrame(raf); clearInterval(timer);
+    lastReal = null;
+    if (!on) { return; }
+    tick();
+    timer = setInterval(tick, still ? 1000 : 100);
+    if (!still) { loop(); }
+  }
+  window.addEventListener("resize", function () { layout(); tick(); frame(); });
+  document.addEventListener("visibilitychange", function () { run(!document.hidden); });
+  layout(); tick(); curZ = tgtZ; frame();
+  if ("IntersectionObserver" in window) {
+    new IntersectionObserver(function (es) { run(es[es.length - 1].isIntersecting && !document.hidden); }).observe(cv);
+  } else { run(true); }
+})();
+</script>
+</body>
+</html>
